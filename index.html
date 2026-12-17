@@ -215,7 +215,7 @@
                 }),
                 fetch(`${FIREBASE_URL}/teams.json`, {
                     method: 'PUT',
-                    body: JSON.stringify(teams.map(t => ({ name: t.name, score: t.score })))
+                    body: JSON.stringify(teams.map((t, i) => ({ name: `第 ${i + 1} 組`, score: t.score })))
                 }),
                 fetch(`${FIREBASE_URL}/selectedIds.json`, {
                     method: 'PUT',
@@ -246,7 +246,7 @@
             await Promise.all([
                 fetch(`${FIREBASE_URL}/teams.json`, {
                     method: 'PUT',
-                    body: JSON.stringify(teams.map(t => ({ name: t.name, score: t.score })))
+                    body: JSON.stringify(teams.map((t, i) => ({ name: `第 ${i + 1} 組`, score: t.score })))
                 }),
                 fetch(`${FIREBASE_URL}/selectedIds.json`, {
                     method: 'PUT',
@@ -315,7 +315,7 @@
         }
 
         arena.innerHTML = `
-            <div class="arena-title" style="background:${color}">${teams[idx].name}</div>
+            <div class="arena-title" style="background:${color}">第 ${idx + 1} 組</div>
             <div class="question-header">
                 <div class="q-text-large">${q.spoken}</div>
                 <div style="background:var(--score-gold); padding:5px 12px; border-radius:50px; font-weight:900; color:#744210;">★ 5</div>
@@ -363,7 +363,6 @@
     }
 
     // ===== 拖曳 + 點擊 系統 =====
-    // pendingPress：按下但還不確定是點擊或拖曳
     let pendingPress = null; // { card, teamIdx, startX, startY }
     let dragState = null;    // { card, teamIdx, ghost, offsetX, offsetY }
     const DRAG_THRESHOLD = 6; // 超過 6px 才算拖曳
@@ -395,7 +394,6 @@
         return card;
     }
 
-    // 滑鼠：移動超過閾值 → 升級為拖曳
     function onMousePendingMove(e) {
         if (!pendingPress) return;
         const dx = e.clientX - pendingPress.startX;
@@ -410,7 +408,6 @@
         }
     }
 
-    // 滑鼠：沒有超過閾值就鬆開 → 視為點擊
     function onMousePendingUp(e) {
         if (!pendingPress) return;
         const p = pendingPress;
@@ -418,7 +415,6 @@
         doClick(p.card, p.teamIdx);
     }
 
-    // 觸控：移動超過閾值 → 升級為拖曳
     function onTouchPendingMove(e) {
         if (!pendingPress) return;
         e.preventDefault();
@@ -435,7 +431,6 @@
         }
     }
 
-    // 觸控：沒有超過閾值就鬆開 → 視為點擊
     function onTouchPendingUp(e) {
         if (!pendingPress) return;
         const p = pendingPress;
@@ -451,24 +446,19 @@
         document.removeEventListener('touchend', onTouchPendingUp);
     }
 
-    // 點擊邏輯：池子 ↔ 語序區互換；語序區內點擊選中後再點目標位置
     function doClick(card, teamIdx) {
         const target = document.getElementById(`target-zone-${teamIdx}`);
         const pool = document.getElementById(`source-pool-${teamIdx}`);
         if (card.parentNode === pool) {
-            // 從池子移到語序區末尾
             target.appendChild(card);
         } else {
-            // 從語序區移回池子
             pool.appendChild(card);
         }
-        // 點擊後閃爍回饋
         card.style.transition = 'transform 0.12s';
         card.style.transform = 'scale(1.18)';
         setTimeout(() => { card.style.transform = ''; }, 120);
     }
 
-    // 正式啟動拖曳（已確認超過閾值）
     function activateDrag(card, teamIdx, startX, startY) {
         const rect = card.getBoundingClientRect();
         const offsetX = startX - rect.left;
@@ -517,26 +507,22 @@
         highlightZone(teamIdx, zone);
     }
 
-    // 二維排列感知：先找同行最近，再跨行比較
     function getInsertBefore(zone, clientX, clientY) {
         const cards = Array.from(zone.children).filter(
             c => !c.classList.contains('drop-placeholder') && !c.classList.contains('dragging')
         );
         if (!cards.length) return null;
 
-        // 找距離最近的插入縫隙
         let best = null, bestDist = Infinity;
         cards.forEach((c, i) => {
             const r = c.getBoundingClientRect();
-            // 每張卡左邊縫隙
             const dist = Math.hypot(clientX - r.left, clientY - (r.top + r.height / 2));
             if (dist < bestDist) { bestDist = dist; best = c; }
         });
-        // 最後一張卡右邊縫隙
         const last = cards[cards.length - 1];
         const lr = last.getBoundingClientRect();
         const distLast = Math.hypot(clientX - (lr.right), clientY - (lr.top + lr.height / 2));
-        if (distLast < bestDist) return null; // 插末尾
+        if (distLast < bestDist) return null;
 
         return best;
     }
@@ -579,7 +565,6 @@
         if (zone && placeholder && placeholder.parentNode === zone) {
             zone.insertBefore(card, placeholder);
         }
-        // zone 不存在或無占位符 → 留在原位（card 仍在 DOM，dragging class 移除即可顯示）
 
         placeholder?.remove();
         ghost.remove();
@@ -611,7 +596,7 @@
     }
 
     // ⏭️ 答對自動換題設定（預設開啟，狀態記在瀏覽器）
-    const AUTO_NEXT_DELAY = 2000; // 答對後等待毫秒數（讓彩帶與訊息先播完）
+    const AUTO_NEXT_DELAY = 2000;
     let autoNextEnabled = localStorage.getItem('SL_AUTO_NEXT') !== '0';
     const autoNextTimers = {};
 
@@ -626,7 +611,6 @@
         autoNextTimers[teamIdx] = setTimeout(() => {
             delete autoNextTimers[teamIdx];
             const cur = teamCurrentQuestions[teamIdx];
-            // 若期間已手動換題，就不再重複換
             if (!autoNextEnabled || !cur || !cur.question || cur.question.id !== solvedQuestionId) return;
             refreshSingleTeam(teamIdx);
         }, AUTO_NEXT_DELAY);
@@ -647,7 +631,7 @@
         msg.style.display = 'block';
 
         if (isCorrect) {
-            msg.innerHTML = `🎉 ${teams[teamIdx].name} 答對了！+5 分`;
+            msg.innerHTML = `🎉 第 ${teamIdx + 1} 組 答對了！+5 分`;
             msg.style.background = "#d1fae5";
             msg.style.color = "#065f46";
             
@@ -660,7 +644,7 @@
             triggerConfettiFromTeam(teamIdx);
             scheduleAutoNext(teamIdx, data.question.id);
         } else {
-            msg.innerHTML = `❌ ${teams[teamIdx].name} 語序錯誤，請再調整`;
+            msg.innerHTML = `❌ 第 ${teamIdx + 1} 組 語序錯誤，請再調整`;
             msg.style.background = "#fee2e2";
             msg.style.color = "#991b1b";
 
@@ -705,12 +689,10 @@
         if (!activeDB.length) return;
         document.getElementById('result-msg').style.display = 'none';
 
-        // 取得目前畫面上其他隊伍的題目 ID（避免重複）
         const currentOnScreenIds = teamCurrentQuestions
             .filter((item, i) => i !== idx && item && item.question)
             .map(item => item.question.id);
 
-        // 同時排除「目前這題」，確保換題後題目一定不同
         const currentQuestionId = teamCurrentQuestions[idx] && teamCurrentQuestions[idx].question
             ? teamCurrentQuestions[idx].question.id
             : null;
@@ -721,7 +703,6 @@
             q.id !== currentQuestionId
         );
 
-        // 若排除已用過的後沒有可用題目，重置已用記錄再篩一次
         if (available.length === 0) {
             teamUsedQuestions[idx] = [];
             available = activeDB.filter(q =>
@@ -729,20 +710,17 @@
                 q.id !== currentQuestionId
             );
         }
-        // 最後手段：題庫只有一道題時，仍允許重複（但確保詞彙池順序重新洗牌）
         if (available.length === 0) { available = [...activeDB]; }
 
         const newQuestion = available[Math.floor(Math.random() * available.length)];
         teamUsedQuestions[idx].push(newQuestion.id);
 
-        // 記住舊 arena 在容器中的位置，換題後插回同一位置
         const container = document.getElementById('dynamic-arenas-container');
         const oldArena = document.getElementById(`arena-${idx}`);
         const nextSibling = oldArena ? oldArena.nextSibling : null;
 
         if (oldArena) oldArena.remove();
 
-        // 建立新 arena 並插回正確位置（保持隊伍順序不變）
         createTeamArena(idx, newQuestion);
         const newArena = document.getElementById(`arena-${idx}`);
         if (newArena && nextSibling) {
@@ -786,7 +764,7 @@
         if (confirm(`確定要切換為 ${n} 組嗎？所有組別分數將重新計算。`)) {
             teams = [];
             for (let i = 1; i <= n; i++) {
-                teams.push({ name: n === 1 ? "練習者" : `第 ${i} 組`, score: 0 });
+                teams.push({ name: `第 ${i} 組`, score: 0 });
             }
             saveTeams();
             renderTeamAdmin();
@@ -814,9 +792,9 @@
         container.innerHTML = '';
         teams.forEach((team, i) => {
             const div = document.createElement('div');
-            div.style.cssText = "background:white; padding:12px; border-radius:8px; border:1px solid #ddd; display:flex; gap:8px;";
+            div.style.cssText = "background:white; padding:12px; border-radius:8px; border:1px solid #ddd; display:flex; align-items:center; justify-content:space-between; gap:8px;";
             div.innerHTML = `
-                <input type="text" value="${team.name}" onchange="updateTeamName(${i}, this.value)" style="flex:1">
+                <strong style="flex:1; color:#2d3748;">第 ${i + 1} 組</strong>
                 <button onclick="deleteTeam(${i})" style="background:#f56565; color:white; border:none; padding:8px 12px; border-radius:6px; cursor:pointer;">刪除</button>
             `;
             container.appendChild(div);
@@ -824,7 +802,7 @@
     }
 
     function updateTeamName(i, name) {
-        teams[i].name = name || `組別 ${i+1}`;
+        teams[i].name = `第 ${i + 1} 組`;
         saveTeams();
         renderScoreboard();
         syncTeamsAndSelection();
@@ -843,7 +821,6 @@
         }
     }
 
-    // 🔄 處理控制台勾選框狀態變更
     function handleSelectToggle(id, isChecked) {
         if (isChecked) {
             if (!selectedQuestionIds.includes(id)) {
@@ -855,14 +832,12 @@
         syncTeamsAndSelection();
     }
 
-    // 📂 分類管理：從 db 中收集所有分類
     function getCategories() {
         const cats = new Set();
         db.forEach(q => { if (q.category) cats.add(q.category); });
-        return ['', ...Array.from(cats).sort()]; // '' = 無分類
+        return ['', ...Array.from(cats).sort()];
     }
 
-    // 📂 更新分類下拉選單
     function refreshCategorySelect() {
         const sel = document.getElementById('in-category');
         const current = sel.value;
@@ -873,15 +848,13 @@
             opt.textContent = '📁 ' + cat;
             sel.appendChild(opt);
         });
-        sel.value = current; // 保持原選項
+        sel.value = current;
     }
 
-    // 📂 新增分類
     function addCategory() {
         const input = document.getElementById('in-new-category');
         const name = input.value.trim();
         if (!name) return alert("請輸入分類名稱");
-        // 直接加到下拉選單並選取
         const sel = document.getElementById('in-category');
         const exists = Array.from(sel.options).some(o => o.value === name);
         if (!exists) {
@@ -894,7 +867,6 @@
         input.value = '';
     }
 
-    // 📂 重命名分類
     async function renameCategory(oldName) {
         const newName = prompt(`將分類「${oldName}」重新命名為：`, oldName);
         if (!newName || newName.trim() === oldName) return;
@@ -903,7 +875,6 @@
         await saveToCloud();
     }
 
-    // 📂 刪除分類（題目保留，分類欄清空）
     async function deleteCategory(catName) {
         const count = db.filter(q => q.category === catName).length;
         if (!confirm(`確定刪除分類「${catName}」嗎？\n該分類下的 ${count} 道題目將移至「無分類」。`)) return;
@@ -911,7 +882,6 @@
         await saveToCloud();
     }
 
-    // 📂 刪除分類並同時刪除該分類內所有題目
     async function deleteCategoryWithQuestions(catName) {
         const count = db.filter(q => q.category === catName).length;
         if (!confirm(`⚠️ 確定要刪除分類「${catName}」並刪除其中全部 ${count} 道題目嗎？\n\n此操作無法復原，題目將從雲端永久移除！`)) return;
@@ -921,7 +891,6 @@
         await saveToCloud();
     }
 
-    // 📂 按分類全選/取消
     function toggleCategorySelect(catName, checked) {
         const qs = db.filter(q => (q.category || '') === catName);
         qs.forEach(q => {
@@ -945,7 +914,6 @@
             return;
         }
 
-        // 按分類分組
         const groups = {};
         db.forEach(q => {
             const cat = q.category || '';
@@ -954,12 +922,11 @@
         });
 
         const catOrder = Object.keys(groups).sort((a, b) => {
-            if (a === '') return 1; // 無分類放最後
+            if (a === '') return 1;
             if (b === '') return -1;
             return a.localeCompare(b, 'zh-TW');
         });
 
-        // 總計列
         const totalChecked = selectedQuestionIds.length;
         const header = document.createElement('div');
         header.style.cssText = "display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;";
@@ -985,7 +952,6 @@
             const displayName = catName || '📂 無分類';
             const catColor = catName ? '#805ad5' : '#a0aec0';
 
-            // 分類標題列
             const catHeader = document.createElement('div');
             catHeader.style.cssText = `display:flex; align-items:center; gap:8px; background:${catColor}18; border:1px solid ${catColor}44; border-radius:10px; padding:10px 14px; margin-top:12px; cursor:pointer; user-select:none;`;
             catHeader.innerHTML = `
@@ -1005,7 +971,6 @@
             });
             container.appendChild(catHeader);
 
-            // 題目列表
             const qList = document.createElement('div');
             qList.style.cssText = `display:${isCollapsed ? 'none' : 'block'}; border-left:3px solid ${catColor}55; margin-left:12px; padding-left:4px;`;
 
@@ -1015,7 +980,6 @@
                 const div = document.createElement('div');
                 div.style.cssText = "margin:4px 0;";
 
-                // 題目列
                 const row = document.createElement('div');
                 row.style.cssText = `padding:10px 12px; background:${isEditing ? '#fffbeb' : 'white'}; border-radius:${isEditing ? '8px 8px 0 0' : '8px'}; border:1px solid ${isEditing ? '#ecc94b' : '#eee'}; border-bottom:${isEditing ? '0' : '1px solid #eee'}; display:flex; justify-content:space-between; align-items:center; gap:8px;`;
                 row.innerHTML = `
@@ -1031,12 +995,10 @@
                 `;
                 div.appendChild(row);
 
-                // 內嵌編輯區
                 if (isEditing) {
                     const editPanel = document.createElement('div');
                     editPanel.style.cssText = "background:#fffbeb; border:1px solid #ecc94b; border-top:0; border-radius:0 0 8px 8px; padding:12px 14px; display:flex; flex-direction:column; gap:8px;";
 
-                    // 建立分類選項 HTML
                     const cats = getCategories().filter(c => c !== '');
                     const catOptions = cats.map(c => `<option value="${c}" ${q.category === c ? 'selected' : ''}>📁 ${c}</option>`).join('');
 
@@ -1061,14 +1023,12 @@
         });
     }
 
-    // 📂 全部分類展開 / 收合
     function setAllCategoriesCollapsed(collapsed) {
         const cats = new Set(db.map(q => q.category || ''));
         cats.forEach(c => { collapsedCategories['cat_' + (c || '__none__')] = collapsed; });
         renderAdminList();
     }
 
-    // 🔽 後台區塊收合功能（狀態會記在瀏覽器）
     function initCollapsibleSections() {
         let saved = {};
         try { saved = JSON.parse(localStorage.getItem('SL_ADMIN_COLLAPSED')) || {}; } catch (e) {}
@@ -1101,7 +1061,6 @@
         syncTeamsAndSelection();
     }
 
-    // 📄 匯出勾選題目為 PDF（預習用）：直接下載 PDF 檔
     function exportSelectedPDF() {
         const qs = db.filter(q => selectedQuestionIds.includes(q.id));
         if (qs.length === 0) { alert("⚠️ 尚未勾選任何題目，請先勾選要匯出的題目！"); return; }
@@ -1167,7 +1126,6 @@
         styleEl.textContent = css;
         document.head.appendChild(styleEl);
 
-        // 全螢幕白色遮罩，內容固定貼在視窗左上角（避開捲動 / 置中造成的位移）
         const host = document.createElement('div');
         host.id = 'pdf-render-host';
         host.style.cssText = 'position:fixed; left:0; top:0; width:100vw; height:100vh; z-index:2147483000; background:#fff; overflow:hidden;';
@@ -1187,12 +1145,11 @@
         const ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
         ready.then(() => new Promise(r => setTimeout(r, 300))).then(async () => {
             const SCALE = 2;
-            const PX_PER_MM = 4;                 // 內容寬 760px ↔ 190mm
-            const PAGE_H_PX = 277 * PX_PER_MM;   // A4 去掉上下 10mm 邊界
+            const PX_PER_MM = 4;
+            const PAGE_H_PX = 277 * PX_PER_MM;
             const tRect = target.getBoundingClientRect();
             const totalH = Math.ceil(target.scrollHeight);
 
-            // 可換頁的位置：分類標題、各表格的第 2 列起的每一列（避免切在一題中間或標題孤立）
             const breaks = [];
             target.querySelectorAll('h2').forEach(el => breaks.push(Math.round(el.getBoundingClientRect().top - tRect.top)));
             target.querySelectorAll('table').forEach(tb => {
@@ -1234,7 +1191,6 @@
         }).finally(cleanup);
     }
 
-    // 📦 離線功能：匯出題庫為 JSON 檔案
     function exportQuestions() {
         if (!db || db.length === 0) {
             alert("目前雲端題庫中沒有題目可以匯出！");
@@ -1249,12 +1205,10 @@
         downloadAnchor.remove();
     }
 
-    // 📦 離線功能：觸發隱藏的檔案上傳點擊
     function triggerImport() {
         document.getElementById('import-file').click();
     }
 
-    // 📦 離線功能：處理匯入的 JSON 檔案並同步回雲端
     function handleImport(event) {
         const file = event.target.files[0];
         if (!file) return;
@@ -1277,7 +1231,6 @@
                 }
 
                 if (confirm(`確定要匯入 ${newQuestions.length} 道題目嗎？這些題目將會新增至目前題庫（不會覆蓋原有題目）。`)) {
-                    // 取得現有題目的 spoken 文字集合，避免重複匯入相同題目
                     const existingSpoken = new Set(db.map(q => q.spoken));
                     let addedCount = 0;
                     let skippedCount = 0;
@@ -1286,7 +1239,6 @@
                         if (existingSpoken.has(q.spoken)) {
                             skippedCount++;
                         } else {
-                            // 重新產生 id 避免衝突（使用整數避免浮點數比對問題）
                             db.push({ ...q, id: Date.now() * 1000 + Math.floor(Math.random() * 1000) });
                             existingSpoken.add(q.spoken);
                             addedCount++;
@@ -1297,14 +1249,14 @@
                     document.getElementById('sync-bar').style.background = "#fffbeb";
                     document.getElementById('sync-bar').style.color = "#744210";
 
-                    await saveToCloud(); // 自動推送到 Firebase
+                    await saveToCloud();
                     alert(`🎉 匯入完成！\n✅ 新增：${addedCount} 道題目\n⏭️ 略過（已存在）：${skippedCount} 道題目`);
                 }
             } catch (err) {
                 alert("讀取檔案失敗！請確認該檔案是否為正確的題庫匯出格式 (.json)。");
                 console.error(err);
             } finally {
-                event.target.value = ''; // 清空欄位以便重複觸發
+                event.target.value = '';
             }
         };
         reader.readAsText(file);
@@ -1314,7 +1266,6 @@
 
     function editQuestion(id) {
         id = Math.round(Number(id));
-        // 如果點同一題，取消
         if (currentInlineEditId === id) {
             cancelInlineEdit();
             return;
