@@ -102,7 +102,6 @@
 <div class="container">
     <div id="sync-bar" class="sync-status">🔄 正在連線至雲端題庫...</div>
     
-    <div id="scoreboard" class="scoreboard-container"></div>
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('practice')">🎮 比賽模式</button>
         <button class="tab-btn" onclick="switchTab('admin')">⚙️ 系統管理</button>
@@ -319,7 +318,7 @@
                 <div class="q-text-large">${q.spoken}</div>
                 <div style="background:var(--score-gold); padding:5px 12px; border-radius:50px; font-weight:900; color:#744210;">★ 5</div>
             </div>
-            <div id="answer-reveal-${idx}" class="answer-reveal-box${answersVisible ? ' show' : ''}">✅ 正確答案：${q.answers.map(a => a.join(' ')).join('　|　')}</div>
+            <div id="answer-reveal-${idx}" class="answer-reveal-box${answersVisible ? ' show' : ''}">✅ 正確答案：${q.answers.map(a => a.join(' ')).join(' | ')}</div>
             <div class="labeled-box">
                 <div class="box-tag" style="background:#4a5568">語序區</div>
                 <div id="target-zone-${idx}" class="zone target-area"></div>
@@ -768,22 +767,7 @@
     }
 
     function renderScoreboard() {
-        const container = document.getElementById('scoreboard');
-        container.innerHTML = '';
-        teams.forEach((team, i) => {
-            const box = document.createElement('div');
-            box.className = 'team-box';
-            box.style.backgroundColor = teamColors[i % teamColors.length];
-            box.innerHTML = `
-                <div style="font-weight:bold">${team.name}</div>
-                <div style="display:flex; align-items:center">
-                    <button class="btn-adj" onclick="adjustScore(${i}, -1)">−</button>
-                    <div class="score">${team.score}</div>
-                    <button class="btn-adj" onclick="adjustScore(${i}, 1)">+</button>
-                </div>
-            `;
-            container.appendChild(box);
-        });
+        // 已移除上方計分板顯示
     }
 
     function adjustScore(i, delta) {
@@ -1167,8 +1151,8 @@
         `;
         const html = `<div id="pdf-root">
             <h1>🤟 手語語序預習題目</h1>
-            <div class="meta">共 ${qs.length} 題　｜　列印日期：${today}</div>
-            <div class="nameline">班級：__________　姓名：__________</div>
+            <div class="meta">共 ${qs.length} 題 ｜ 列印日期：${today}</div>
+            <div class="nameline">班級：__________ 姓名：__________</div>
             ${body}
         </div>`;
 
@@ -1422,4 +1406,4 @@
 </script>
 </body>
 </html>
-
+```[cite: 1]
