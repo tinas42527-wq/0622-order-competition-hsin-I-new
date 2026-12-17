@@ -167,7 +167,9 @@
     // 已嵌入您提供的 Firebase 資料庫網址
     const FIREBASE_URL = "https://word-420e5-default-rtdb.asia-southeast1.firebasedatabase.app"; 
 
-    let teams = JSON.parse(localStorage.getItem('SL_TEAMS_DATA')) || [{ name: "練習者", score: 0 }];
+    // 每次開啟都不讀取舊名單，直接重置為預設組別
+    localStorage.removeItem('SL_TEAMS_DATA');
+    let teams = [{ name: "第 1 組", score: 0 }, { name: "第 2 組", score: 0 }];
     let db = []; // 從雲端即時載入，預設為空
     let selectedQuestionIds = []; // 儲存被打勾選中的題目 ID
     let categories = []; // 分類清單（從 db 動態計算）
